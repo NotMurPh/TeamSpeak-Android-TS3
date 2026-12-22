@@ -34,7 +34,7 @@ import kotlin.math.hypot
 /**
  * Discord-style floating controls (setting "Floating controls"): while connected and the app is in the
  * background, a small pill with the chosen buttons (mute, deafen, push to talk, disconnect) floats over other apps,
- * fading when idle or at a fixed opacity, as set in Settings. Drag it anywhere;
+ * fading when idle or at a fixed opacity, in the size set in Settings. Drag it anywhere;
  * it snaps to the nearer side. Dropping it on the × at the bottom edge hides it until the app is opened again.
  */
 class FloatingControls(private val context: Context, private val session: Session, private val store: Store) {
@@ -108,13 +108,19 @@ class FloatingControls(private val context: Context, private val session: Sessio
         val params = overlayParams(WindowManager.LayoutParams.WRAP_CONTENT, WindowManager.LayoutParams.WRAP_CONTENT, true)
         val right = prefs.getBoolean("right", true)
         params.x = if (right) w - p.measuredWidth - dp(EDGE) else dp(EDGE)
-        params.y = (prefs.getFloat("y", 0.35f) * h).toInt().coerceIn(dp(48), h - p.measuredHeight - dp(16))
+        params.y = fitY((prefs.getFloat("y", 0.35f) * h).toInt(), p.measuredHeight, h)
         p.params = params
         wm.addView(p, params)
         bubble = p
         p.alpha = 0f; p.scaleX = 0.8f; p.scaleY = 0.8f
         p.animate().alpha(p.restingAlpha()).scaleX(1f).scaleY(1f).setDuration(180).setInterpolator(DecelerateInterpolator()).start()
         p.fadeWhenIdle()
+    }
+
+    /** Keeps a pill on the screen, clear of the status bar if there is room (a large one in landscape may not have it). */
+    private fun fitY(y: Int, pillHeight: Int, screenHeight: Int): Int {
+        val lowest = (screenHeight - pillHeight - dp(16)).coerceAtLeast(0)
+        return y.coerceIn(minOf(dp(48), lowest), lowest)
     }
 
     // The close target: a round × sitting on the bottom edge, shown only while dragging.
@@ -146,7 +152,9 @@ class FloatingControls(private val context: Context, private val session: Sessio
         val cy = p.params.y + p.height / 2f
         val tx = w / 2f
         val ty = h - dp(TARGET) / 2f - dp(TARGET_MARGIN)
-        return hypot(cx - tx, cy - ty) < dp(TARGET) * 1.3f
+        // The finger stops at the screen's edge, so an enlarged pill held by its end reaches less far: allow for that.
+        val extra = (p.height * (1 - 1 / p.size)).coerceAtLeast(0f) / 2
+        return hypot(cx - tx, cy - ty) < dp(TARGET) * 1.3f + extra
     }
 
     private fun round(color: Int) = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(color) }
@@ -155,10 +163,13 @@ class FloatingControls(private val context: Context, private val session: Sessio
     @SuppressLint("ViewConstructor", "ClickableViewAccessibility")
     private inner class Pill : FrameLayout(context) {
         lateinit var params: WindowManager.LayoutParams
+        /** Read once: the pill is hidden while the app (and so its settings) is in front, and made anew after. */
+        val size = store.settings.value.floatingSize.coerceIn(MIN_SIZE, MAX_SIZE)
+        private fun sized(v: Int) = (v * density * size).toInt()
         private val column = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(6), dp(6), dp(6), dp(6))
-            background = GradientDrawable().apply { cornerRadius = dp(28).toFloat(); setColor(0xEB181A1C.toInt()); setStroke(dp(1), 0x33FFFFFF) }
+            setPadding(sized(6), sized(6), sized(6), sized(6))
+            background = GradientDrawable().apply { cornerRadius = sized(28).toFloat(); setColor(0xEB181A1C.toInt()); setStroke(dp(1), 0x33FFFFFF) }
             elevation = dp(6).toFloat()
         }
         private val mic = button { session.toggleInputMuted() }
@@ -177,7 +188,7 @@ class FloatingControls(private val context: Context, private val session: Sessio
             clipToPadding = false
             setPadding(dp(4), dp(4), dp(4), dp(8)) // room for the shadow
             addView(column)
-            buttons.forEach { column.addView(it, LinearLayout.LayoutParams(dp(BUTTON), dp(BUTTON))) }
+            buttons.forEach { column.addView(it, LinearLayout.LayoutParams(sized(BUTTON), sized(BUTTON))) }
             ptt.setOnTouchListener { v, e ->
                 val s = store.settings.value
                 if (session.inputMuted.value) return@setOnTouchListener true
@@ -200,7 +211,7 @@ class FloatingControls(private val context: Context, private val session: Sessio
         }
 
         private fun button(onClick: (() -> Unit)?) = ImageView(context).apply {
-            setPadding(dp(11), dp(11), dp(11), dp(11))
+            setPadding(sized(11), sized(11), sized(11), sized(11))
             setColorFilter(Color.WHITE)
             if (onClick != null) setOnClickListener { performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY); onClick() }
         }
@@ -243,7 +254,7 @@ class FloatingControls(private val context: Context, private val session: Sessio
             var first = true
             for (b in buttons) {
                 if (b.visibility != View.VISIBLE) continue
-                val top = if (first) 0 else dp(6)
+                val top = if (first) 0 else sized(6)
                 first = false
                 val lp = b.layoutParams as LinearLayout.LayoutParams
                 if (lp.topMargin != top) { lp.topMargin = top; b.layoutParams = lp }
@@ -339,7 +350,7 @@ class FloatingControls(private val context: Context, private val session: Sessio
             val (w, h) = screen()
             val right = params.x + width / 2 > w / 2
             val endX = if (right) w - width - dp(EDGE) else dp(EDGE)
-            params.y = params.y.coerceIn(dp(48), h - height - dp(16))
+            params.y = fitY(params.y, height, h)
             prefs.edit().putBoolean("right", right).putFloat("y", params.y.toFloat() / h).apply()
             ValueAnimator.ofInt(params.x, endX).apply {
                 duration = 260
@@ -350,20 +361,22 @@ class FloatingControls(private val context: Context, private val session: Sessio
         }
     }
 
-    private companion object {
-        const val BUTTON = 44
-        const val EDGE = 6
-        const val TARGET = 58
-        const val TARGET_MARGIN = 10
+    companion object {
+        const val MIN_SIZE = 0.7f
+        const val MAX_SIZE = 1.5f
+        private const val BUTTON = 44
+        private const val EDGE = 6
+        private const val TARGET = 58
+        private const val TARGET_MARGIN = 10
         /** How long the pill stays fully visible after a touch, and how see-through it then gets. */
-        const val IDLE_MS = 4000L
-        const val FADED = 0.35f
-        const val MIN_OPACITY = 0.1f
-        const val PTT_DRAG_SLOPS = 3
-        val SURFACE = 0xFF2A2D30.toInt()
-        val RED = 0xFFF44336.toInt()
-        val GREEN = 0xFF4CAF50.toInt()
-        val BLUE = 0xFF1A91D0.toInt()
-        val RED_DARK = 0xFFC62828.toInt()
+        private const val IDLE_MS = 4000L
+        private const val FADED = 0.35f
+        private const val MIN_OPACITY = 0.1f
+        private const val PTT_DRAG_SLOPS = 3
+        private val SURFACE = 0xFF2A2D30.toInt()
+        private val RED = 0xFFF44336.toInt()
+        private val GREEN = 0xFF4CAF50.toInt()
+        private val BLUE = 0xFF1A91D0.toInt()
+        private val RED_DARK = 0xFFC62828.toInt()
     }
 }

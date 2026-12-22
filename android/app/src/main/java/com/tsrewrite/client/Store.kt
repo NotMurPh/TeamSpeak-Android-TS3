@@ -87,6 +87,8 @@ data class Settings(
     /** The floating controls always stay at [floatingOpacity]; this replaces [floatingFade]. */
     val floatingFixedOpacity: Boolean = false,
     val floatingOpacity: Float = 0.5f,
+    /** Size of the floating controls, 1 = normal. */
+    val floatingSize: Float = 1f,
 )
 
 /** Bookmarks, identities and settings, persisted as JSON in shared preferences. */
@@ -199,7 +201,7 @@ class Store(private val context: Context) {
             put("announceJoins", s.announceJoins); put("announceLeaves", s.announceLeaves); put("announceMoves", s.announceMoves); put("announceKicks", s.announceKicks); put("announcePokes", s.announcePokes); put("announceMessages", s.announceMessages); put("announceSelf", s.announceSelf); put("ignorePokes", s.ignorePokes); put("chatTimestamps", s.chatTimestamps); put("avatarPath", s.avatarPath)
             put("useHeadsetMic", s.useHeadsetMic); put("deviceNoiseSuppression", s.deviceNoiseSuppression); put("lowLatencyWifi", s.lowLatencyWifi); put("playbackAgc", s.playbackAgc); put("floatingControls", s.floatingControls)
             put("floatingMic", s.floatingMic); put("floatingSound", s.floatingSound); put("floatingPtt", s.floatingPtt); put("floatingLeave", s.floatingLeave)
-            put("floatingFade", s.floatingFade); put("floatingFixedOpacity", s.floatingFixedOpacity); put("floatingOpacity", s.floatingOpacity.toDouble())
+            put("floatingFade", s.floatingFade); put("floatingFixedOpacity", s.floatingFixedOpacity); put("floatingOpacity", s.floatingOpacity.toDouble()); put("floatingSize", s.floatingSize.toDouble())
         }.toString()).apply()
     }
 
@@ -287,6 +289,7 @@ class Store(private val context: Context) {
             floatingFade = o.optBoolean("floatingFade", d.floatingFade),
             floatingFixedOpacity = o.optBoolean("floatingFixedOpacity", d.floatingFixedOpacity),
             floatingOpacity = o.optDouble("floatingOpacity", d.floatingOpacity.toDouble()).toFloat(),
+            floatingSize = o.optDouble("floatingSize", d.floatingSize.toDouble()).toFloat(),
         )
     }
 }

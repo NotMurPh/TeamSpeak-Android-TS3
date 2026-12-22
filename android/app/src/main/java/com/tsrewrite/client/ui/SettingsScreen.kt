@@ -55,6 +55,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import com.tsrewrite.client.FloatingControls
 import com.tsrewrite.client.MicTest
 import com.tsrewrite.client.Session
 import com.tsrewrite.client.Settings
@@ -162,6 +163,10 @@ fun SettingsPage(store: Store, session: Session, onBack: () -> Unit) {
                     Toggle("Mute sound", null, s.floatingSound) { v -> choose(v) { it.copy(floatingSound = v) } }
                     Toggle("Push to talk", "Only shows when you talk with push to talk", s.floatingPtt) { v -> choose(v) { it.copy(floatingPtt = v) } }
                     Toggle("Disconnect", null, s.floatingLeave) { v -> choose(v) { it.copy(floatingLeave = v) } }
+                    Labeled("Size", "${Math.round(s.floatingSize * 100)}%") {
+                        androidx.compose.material3.Slider(s.floatingSize, { v -> update { it.copy(floatingSize = v) } },
+                            valueRange = FloatingControls.MIN_SIZE..FloatingControls.MAX_SIZE, steps = 7) // every 10%
+                    }
                     Hint("Visibility")
                     Toggle("Fade when idle", "Turns see-through a few seconds after you last touched it", s.floatingFade && !s.floatingFixedOpacity) { v ->
                         update { it.copy(floatingFade = v, floatingFixedOpacity = if (v) false else it.floatingFixedOpacity) }
