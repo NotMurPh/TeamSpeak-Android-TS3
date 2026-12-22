@@ -37,6 +37,10 @@ class ClientIo(private val client: TsClient) : VoiceIo {
     override fun playback(): ByteArray = client.pullPlayback(AudioEngine.FRAME.toUInt())
 }
 
+/** Tells whether two entries are the same headset: its address, or before Android 9 (which has none) its name. */
+private val AudioDeviceInfo.sameDeviceId: String
+    get() = if (Build.VERSION.SDK_INT >= 28) address else productName.toString()
+
 /**
  * Where voice goes. Everything except a Bluetooth headset microphone uses Android's normal mode with
  * full-band media playback and the full-band microphone (measured on the phone: the call path cuts
@@ -56,7 +60,7 @@ data class AudioRoute(
     val headsetPresent: Boolean = false,
 ) {
     // By type and address, not id: Android re-creates a Bluetooth device (new id) as its call link comes and goes.
-    val key get() = "$output|$call|${device?.let { "${it.type}:${it.address}" }}|${mic?.let { "${it.type}:${it.address}" }}"
+    val key get() = "$output|$call|${device?.let { "${it.type}:${it.sameDeviceId}" }}|${mic?.let { "${it.type}:${it.sameDeviceId}" }}"
 
     enum class Output { SPEAKER, EARPIECE, HEADSET, BLUETOOTH, NONE }
 }
@@ -179,9 +183,9 @@ class AudioEngine(
         // hear as hanging up and calling again (and switch their noise cancelling each time).
         val current = route
         if (current != null && current.call && s.useHeadsetMic && wired == null) {
-            val address = current.device?.address
+            val address = current.device?.sameDeviceId
             val comm = if (Build.VERSION.SDK_INT >= 31) am.availableCommunicationDevices else emptyList()
-            if ((outs.asList() + comm).any { it.address == address && (it.type in BT_VOICE || it.type in BT_MEDIA) }) return current
+            if ((outs.asList() + comm).any { it.sameDeviceId == address && (it.type in BT_VOICE || it.type in BT_MEDIA) }) return current
         }
         // One "Use headset mic" switch for every headset: its own mic when it has one, else the phone's.
         if (wired != null) {

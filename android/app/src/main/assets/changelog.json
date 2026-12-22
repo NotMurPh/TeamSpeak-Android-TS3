@@ -5,7 +5,8 @@
     "title": "Live channel names, resizable overlay",
     "changes": [
       ["fixed", "When someone renames a channel, the new name shows right away instead of only after you reconnect. The same goes for its topic, password, limits and other settings."],
-      ["new", "Size: make the floating controls smaller or larger, from 70% to 150% (Settings, Floating controls)."]
+      ["new", "Size: make the floating controls smaller or larger, from 70% to 150% (Settings, Floating controls)."],
+      ["fixed", "Voice no longer crashes on Android 8."]
     ]
   },
   {
