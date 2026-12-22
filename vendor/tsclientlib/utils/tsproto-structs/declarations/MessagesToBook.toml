@@ -47,14 +47,6 @@ properties = [
 ]
 
 [[rule]]
-from = "ChannelEditedLow"
-id = ["ChannelId"]
-to = "OptionalChannelData"
-operation = "update"
-properties = [
-]
-
-[[rule]]
 from = "ChannelDescriptionChanged"
 id = ["ChannelId"]
 to = "OptionalChannelData"

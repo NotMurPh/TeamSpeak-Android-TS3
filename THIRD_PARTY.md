@@ -14,7 +14,7 @@ Full direct-component notices are in [docs/licenses](docs/licenses/);
 
 | Component | License and Full Notices |
 | --- | --- |
-| ReSpeak **tsclientlib**, tsproto, and supporting crates, vendored in `vendor/tsclientlib` | MIT OR Apache-2.0. Original [MIT](vendor/tsclientlib/LICENSE-MIT), [Apache](vendor/tsclientlib/LICENSE-APACHE), and nested declaration licenses remain in place. Local patches include raw command stream, unspecified file-transfer address, notifications on both command channels (TeaSpeak), and packet-loss counters accessor. |
+| ReSpeak **tsclientlib**, tsproto, and supporting crates, vendored in `vendor/tsclientlib` | MIT OR Apache-2.0. Original [MIT](vendor/tsclientlib/LICENSE-MIT), [Apache](vendor/tsclientlib/LICENSE-APACHE), and nested declaration licenses remain in place. Local patches include raw command stream, unspecified file-transfer address, notifications on both command channels (TeaSpeak), channel edits applied in full, and packet-loss counters accessor. |
 | **audiopus 0.3.0-rc.0**, **audiopus_sys 0.2.2** | ISC for the Rust wrappers, not BSD. Both publish the same [ISC notice](docs/licenses/AUDIOPUS-ISC.txt). |
 | Native **Opus**, bundled with audiopus_sys | BSD-3-Clause; [COPYING, including patent-license references](docs/licenses/OPUS-COPYING.txt). The collector also retains bundled `AUTHORS` and `LICENSE_PLEASE_READ.txt`. If the build links a different external Opus, collect that version's notices too. |
 | **Sonora 0.2.0** and sonora-aec3/agc2/common-audio/fft/ns/simd 0.2.0 | BSD-3-Clause; [full WebRTC, Arun Raghavan, and dignifiedquire notice](docs/licenses/SONORA-BSD-3-Clause.txt). |

@@ -282,3 +282,92 @@ fn walk(parent: u64, depth: u32, by_parent: &HashMap<u64, Vec<&data::Channel>>, 
         walk(c.id.0, depth + 1, by_parent, counts, out);
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use tsclientlib::InMessage;
+    use tsproto_packets::packets::{Direction, Flags, OutPacket, PacketType};
+
+    const INIT: &str = "initserver virtualserver_name=Test virtualserver_welcomemessage virtualserver_platform=Linux \
+        virtualserver_version=3.13.7 virtualserver_maxclients=32 virtualserver_created=1571572631 \
+        virtualserver_codec_encryption_mode=2 virtualserver_hostmessage virtualserver_hostmessage_mode=0 \
+        virtualserver_default_server_group=8 virtualserver_default_channel_group=8 virtualserver_hostbanner_url \
+        virtualserver_hostbanner_gfx_url virtualserver_hostbanner_gfx_interval=0 \
+        virtualserver_priority_speaker_dimm_modificator=-18.0000 virtualserver_id=1 virtualserver_hostbutton_tooltip \
+        virtualserver_hostbutton_url virtualserver_hostbutton_gfx_url virtualserver_name_phonetic \
+        virtualserver_ask_for_privilegekey=0 virtualserver_hostbanner_mode=0 \
+        virtualserver_channel_temp_delete_delay_default=0 virtualserver_icon_id=0 acn=Me aclid=2 pv=7 \
+        client_talk_power=75 client_needed_serverquery_view_power=75";
+    const LIST_REST: &str = "channel_topic channel_codec=4 channel_codec_quality=6 channel_maxclients=-1 \
+        channel_maxfamilyclients=-1 channel_flag_permanent=1 channel_flag_semi_permanent=0 channel_flag_default=0 \
+        channel_flag_password=0 channel_codec_latency_factor=1 channel_codec_is_unencrypted=1 channel_delete_delay=0 \
+        channel_flag_maxclients_unlimited=1 channel_flag_maxfamilyclients_unlimited=0 \
+        channel_flag_maxfamilyclients_inherited=1 channel_needed_talk_power=0 channel_forced_silence=0 \
+        channel_name_phonetic channel_icon_id=0";
+
+    fn parse(line: &str) -> InMessage {
+        let packet = OutPacket::new_with_dir(Direction::S2C, Flags::empty(), PacketType::Command);
+        InMessage::new(&packet.header(), line.as_bytes()).unwrap()
+    }
+
+    /// A server with the channels Lobby (1), Games (2) and Music (3), in that order.
+    fn server() -> data::Connection {
+        let InMessage::InitServer(init) = parse(INIT) else { panic!("not an initserver") };
+        let key = tsclientlib::Identity::create().key().to_pub();
+        let mut con = data::Connection::new(key, &init);
+        for (id, order, name) in [(1, 0, "Lobby"), (2, 1, "Games"), (3, 2, "Music")] {
+            con.handle_command(&parse(&format!("channellist cid={id} cpid=0 channel_order={order} channel_name={name} {LIST_REST}"))).unwrap();
+        }
+        con
+    }
+
+    fn channels(con: &data::Connection) -> Vec<ChannelView> {
+        build(con, &HashSet::new(), &HashSet::new()).channels
+    }
+
+    fn names(con: &data::Connection) -> Vec<String> {
+        channels(con).into_iter().map(|c| c.name).collect()
+    }
+
+    const EDITED_BY: &str = "reasonid=10 invokerid=5 invokername=Admin invokeruid=uA0U7t4PBxdJ5TLnarsOHQh4\\/tY=";
+
+    #[test]
+    fn channel_rename_shows_without_reconnecting() {
+        let mut con = server();
+        assert_eq!(names(&con), ["Lobby", "Games", "Music"]);
+        let (events, handled) = con.handle_command(&parse(&format!("notifychanneledited cid=2 {EDITED_BY} channel_name=Board\\sgames"))).unwrap();
+        // No events means the app is never told to redraw.
+        assert!(handled && !events.is_empty());
+        assert_eq!(names(&con), ["Lobby", "Board games", "Music"]);
+    }
+
+    #[test]
+    fn other_channel_edits_show_and_leave_the_rest_alone() {
+        let mut con = server();
+        con.handle_command(&parse(&format!(
+            "notifychanneledited cid=2 {EDITED_BY} channel_topic=Chess channel_flag_password=1 channel_maxclients=4 channel_flag_maxclients_unlimited=0"
+        ))).unwrap();
+        let c = channels(&con).remove(1);
+        assert_eq!((c.name.as_str(), c.topic.as_str(), c.has_password, c.max_clients), ("Games", "Chess", true, 4));
+        assert!(c.is_permanent);
+        assert_eq!(c.description, None);
+    }
+
+    #[test]
+    fn channel_edit_can_change_the_order() {
+        let mut con = server();
+        con.handle_command(&parse(&format!("notifychanneledited cid=3 {EDITED_BY} channel_order=1"))).unwrap();
+        assert_eq!(names(&con), ["Lobby", "Music", "Games"]);
+    }
+
+    /// The answer to `channelgetdescription`: only the description, without an invoker.
+    #[test]
+    fn requested_description_arrives() {
+        let mut con = server();
+        let (events, _) = con.handle_command(&parse("notifychanneledited cid=2 reasonid=9 channel_description=Hello")).unwrap();
+        assert!(!events.is_empty());
+        assert_eq!(channels(&con)[1].description.as_deref(), Some("Hello"));
+        assert_eq!(names(&con), ["Lobby", "Games", "Music"]);
+    }
+}
